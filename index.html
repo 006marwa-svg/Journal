@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sage daily planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Karla:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* layout: month on the left, the chosen day's page on the right; stacks on phones */
+:root{color-scheme:light;--bg:#e6ebdf;--paper:#fbfaf3;--ink:#2f3b2c;--soft:#66735f;--sage:#9caf88;--deep:#56704b;--mist:#d3dcc6;--line:#cdd6c0;--on:#fbfaf3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b2119;--paper:#252d22;--ink:#e9eddf;--soft:#a6b29d;--sage:#7f956d;--deep:#b4c99f;--mist:#35402f;--line:#3b4635;--on:#1b2119}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b2119;--paper:#252d22;--ink:#e9eddf;--soft:#a6b29d;--sage:#7f956d;--deep:#b4c99f;--mist:#35402f;--line:#3b4635;--on:#1b2119}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Karla,system-ui,sans-serif;padding:24px 16px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+button:disabled,input:disabled,textarea:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--deep);outline-offset:2px}
+h1,h2,h3{font-family:'Young Serif',Georgia,serif;font-weight:400;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.sheet{background:var(--paper);border-radius:18px;padding:20px;border:1px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:2rem;color:var(--deep)}
+.nav{display:flex;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{text-align:center;font-size:.8rem;font-weight:700;color:var(--soft);padding-bottom:4px}
+.day{border-radius:10px;padding:5px;min-height:84px;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden;border-color:var(--line)}
+.day:hover{background:var(--mist)}
+.day.out{opacity:.4}
+.num{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-variant-numeric:tabular-nums}
+.today .num b{background:var(--deep);color:var(--on);border-radius:999px;min-width:24px;text-align:center}
+.day.sel{background:var(--mist);border:2px solid var(--deep)}
+.mark{width:9px;height:9px;border-radius:0 9px;background:var(--sage)}
+.peek{font-size:.72rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--sage);padding-left:4px}
+.peek.done{text-decoration:line-through;color:var(--soft)}
+.more{font-size:.72rem;color:var(--soft)}
+.dot{display:none}
+.key{margin:12px 0 0;font-size:.85rem;color:var(--soft);display:flex;gap:6px;align-items:center}
+@media (max-width:560px){body{padding:16px 16px}.sheet{padding:12px}.day{min-height:52px;padding:3px}.peek,.more{display:none}.dot{display:block;width:100%;font-size:.72rem;color:var(--soft);text-align:center}}
+</style>
+<main>
+<section class="sheet" aria-label="Month">
+  <div class="head">
+    <h1 id="month">This month</h1>
+    <div class="nav"><button id="prev" aria-label="Previous month">‹</button><button id="today">Today</button><button id="next" aria-label="Next month">›</button></div>
+  </div>
+  <div class="grid" aria-hidden="true"><span class="dow">Sun</span><span class="dow">Mon</span><span class="dow">Tue</span><span class="dow">Wed</span><span class="dow">Thu</span><span class="dow">Fri</span><span class="dow">Sat</span></div>
+  <div class="grid" id="cal"></div>
+  <p class="key"><span class="mark"></span> marks a day with a journal entry</p>
+</section>
+<style>
+h2{font-size:1.5rem}
+h3{font-size:1.1rem;color:var(--deep);margin:20px 0 8px}
+#status{font-size:.85rem;color:var(--soft);margin:2px 0 0;min-height:1.5em}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)}
+li input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--deep);flex:none}
+li span{flex:1;min-width:0;overflow-wrap:anywhere}
+li.done span{text-decoration:line-through;color:var(--soft)}
+li button{border:0;padding:0 8px;color:var(--soft)}
+.empty{color:var(--soft);margin:0}
+form{display:flex;gap:8px;margin-top:10px}
+#task{flex:1;min-width:0;background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+#add{background:var(--deep);color:var(--on);border-color:var(--deep);font-weight:700}
+#move{margin-top:10px;font-size:.85rem}
+.backup{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;font-size:.85rem}
+#journal{width:100%;min-height:336px;resize:vertical;border:0;border-radius:12px;padding:0 14px;line-height:28px;background:repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px);background-attachment:local}
+</style>
+<section class="sheet" aria-label="Selected day">
+  <h2 id="date">Today</h2>
+  <p id="status" role="status">Opening your planner…</p>
+  <h3>To do</h3>
+  <ul id="list"></ul>
+  <form id="form"><input id="task" aria-label="New task" placeholder="Add something to do" autocomplete="off" maxlength="300" disabled><button id="add" disabled>Add</button></form>
+  <button id="move" hidden>Move unfinished to the next day</button>
+  <h3>Journal</h3>
+  <textarea id="journal" aria-label="Journal entry" placeholder="Write whatever is on your mind." maxlength="50000" disabled></textarea>
+  <div class="backup"><button type="button" id="export">Download backup</button><button type="button" id="import">Restore backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+</section>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+let sel=key(new Date()),view=parse(sel),STORE='sage-planner';
+let days={};
+const get=k=>days[k]||{tasks:[],journal:''};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const say=t=>$('status').textContent=t;
+
+function calendar(){
+  const y=view.getFullYear(),m=view.getMonth(),now=key(new Date());
+  $('month').textContent=view.toLocaleDateString('en-CA',{month:'long',year:'numeric'});
+  const start=new Date(y,m,1);start.setDate(1-start.getDay());
+  const cells=Math.ceil((new Date(y,m,1).getDay()+new Date(y,m+1,0).getDate())/7)*7;
+  const out=[];
+  for(let i=0;i<cells;i++){
+    const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=key(d),v=get(k);
+    const b=el('button','day'+(d.getMonth()!==m?' out':'')+(k===now?' today':'')+(k===sel?' sel':''));
+    b.dataset.k=k;
+    b.setAttribute('aria-label',d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})+', '+v.tasks.length+' tasks'+(v.journal.trim()?', has journal entry':''));
+    b.setAttribute('aria-pressed',k===sel);
+    const n=el('span','num');n.append(el('b','',d.getDate()));
+    if(v.journal.trim())n.append(el('span','mark'));
+    b.append(n);
+    v.tasks.slice(0,2).forEach(t=>b.append(el('span','peek'+(t.done?' done':''),t.text)));
+    if(v.tasks.length>2)b.append(el('span','more','+'+(v.tasks.length-2)+' more'));
+    if(v.tasks.length)b.append(el('span','dot',v.tasks.filter(t=>t.done).length+'/'+v.tasks.length));
+    out.push(b);
+  }
+  $('cal').replaceChildren(...out);
+}
+function day(){
+  const v=get(sel);
+  $('date').textContent=parse(sel).toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'});
+  const items=v.tasks.map(t=>{
+    const li=el('li',t.done?'done':''),c=el('input'),x=el('button','','×');
+    c.type='checkbox';c.checked=t.done;c.id='t'+t.id;c.setAttribute('aria-label','Done: '+t.text);
+    c.onchange=()=>edit(o=>o.tasks.forEach(q=>{if(q.id===t.id)q.done=c.checked}));
+    x.type='button';x.setAttribute('aria-label','Delete '+t.text);
+    x.onclick=()=>edit(o=>o.tasks=o.tasks.filter(q=>q.id!==t.id));
+    li.append(c,el('span','',t.text),x);return li;
+  });
+  $('list').replaceChildren(...(items.length?items:[el('li','empty','Nothing planned yet.')]));
+  const j=$('journal');if(document.activeElement!==j||j.dataset.k!==sel){j.value=v.journal;j.dataset.k=sel}
+  $('move').hidden=!v.tasks.some(t=>!t.done);
+}
+const render=()=>{calendar();day()};
+
+function store(){
+  try{localStorage.setItem(STORE,JSON.stringify(days));say('Saved in this browser')}
+  catch(e){say('Not saved. This browser is blocking or out of storage, so copy your text somewhere safe.')}
+}
+function edit(fn,k=sel,redraw=true){
+  const o=JSON.parse(JSON.stringify(get(k)));fn(o);days[k]=o;
+  redraw?render():calendar();store();
+}
+function select(k){sel=k;view=parse(k);render()}
+$('cal').onclick=e=>{const b=e.target.closest('.day');if(b){select(b.dataset.k);if(innerWidth<=860)$('date').scrollIntoView({behavior:'smooth'})}};
+$('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);calendar()};
+$('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);calendar()};
+$('today').onclick=()=>select(key(new Date()));
+$('form').onsubmit=e=>{e.preventDefault();const t=$('task').value.trim();if(!t)return;$('task').value='';edit(o=>o.tasks.push({id:Date.now().toString(36),text:t,done:false}))};
+$('journal').oninput=e=>edit(o=>o.journal=e.target.value,e.target.dataset.k,false);
+$('move').onclick=()=>{
+  const d=parse(sel);d.setDate(d.getDate()+1);const next=key(d),left=get(sel).tasks.filter(t=>!t.done);
+  edit(o=>o.tasks.push(...left),next);
+  edit(o=>o.tasks=o.tasks.filter(t=>t.done));
+};
+const clean=o=>Object.fromEntries(Object.entries(o).filter(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&Array.isArray(v.tasks)&&typeof v.journal==='string'));
+function read(){try{days=clean(JSON.parse(localStorage.getItem(STORE))||{})}catch(e){say('Couldn\u2019t read your saved entries.')}}
+addEventListener('storage',e=>{if(e.key===STORE){read();render()}});
+$('export').onclick=()=>{
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(days,null,2)],{type:'application/json'}));
+  a.download='planner-backup-'+key(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const inc=clean(JSON.parse(await f.text())),n=Object.keys(inc).length;
+    if(!n)say('No planner entries found in that file.');
+    else if(confirm('Restore '+n+' days? Days in the backup replace the same days here.')){Object.assign(days,inc);$('journal').blur();render();store()}
+  }catch(err){say('That file isn\u2019t a planner backup.')}
+  e.target.value='';
+};
+['task','add','journal'].forEach(i=>$(i).disabled=false);
+say('Saves as you type, in this browser');
+read();render();
+})();
+</script>
+</body>
+</html>
